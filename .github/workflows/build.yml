@@ -13,7 +13,7 @@ jobs:
       fail-fast: false
       matrix:
         include: [
-          { msystem: mingw64, arch: x86_64 }
+          { msystem: ucrt64, arch: x86_64, pkgprefix: mingw-w64-ucrt-x86_64 }
         ]
     steps:
     - uses: msys2/setup-msys2@v2
@@ -24,16 +24,16 @@ jobs:
         install: >-
           base-devel
           git
-          mingw-w64-${{ matrix.arch }}-gcc
+          ${{ matrix.pkgprefix }}-gcc
           make
           libtool
           autoconf
           automake-wrapper
-          mingw-w64-${{ matrix.arch }}-pkgconf
-          mingw-w64-${{ matrix.arch }}-libzip
-          mingw-w64-${{ matrix.arch }}-libxml2
-          mingw-w64-${{ matrix.arch }}-curl
-          mingw-w64-${{ matrix.arch }}-github-cli
+          ${{ matrix.pkgprefix }}-pkgconf
+          ${{ matrix.pkgprefix }}-libzip
+          ${{ matrix.pkgprefix }}-libxml2
+          ${{ matrix.pkgprefix }}-curl
+          ${{ matrix.pkgprefix }}-github-cli
 
     - uses: actions/checkout@v4
     - name: prepare environment
@@ -57,13 +57,14 @@ jobs:
     - name: prepare release
       run: |
         mkdir -p rel
+        PREFIX="/${{ matrix.msystem }}"
         # Copy binaries first
-        find /mingw64/bin/ -type f \( -name "*idevice*" -o -name "*irecovery*" -o \
+        find "$PREFIX/bin/" -type f \( -name "*idevice*" -o -name "*irecovery*" -o \
                                       -name "plistutil.exe" -o -name "inetcat.exe" -o \
                                       -name "iproxy.exe" \) -exec cp -v {} rel \;
-        # Resolve all DLL deps recursively from /mingw64
+        # Resolve all DLL deps recursively from $PREFIX
         resolve_deps() {
-          ldd "$1" 2>/dev/null | awk '/\/mingw64\/bin\// {print $3}' | while read dll; do
+          ldd "$1" 2>/dev/null | awk -v p="$PREFIX/bin/" 'index($0, p) {print $3}' | while read dll; do
             base=$(basename "$dll")
             if [ ! -f "rel/$base" ]; then
               cp -v "$dll" rel/
